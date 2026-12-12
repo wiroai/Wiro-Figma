@@ -81,10 +81,14 @@ live('live Wiro AI API', () => {
   });
 
   it(
-    'fills GPT Image 2 required settings, matches a portrait frame and quotes the price',
+    'fills GPT Image 2.6 Sunburst required settings, matches a portrait frame and quotes the price',
     { timeout: 240_000 },
     async () => {
-      const run = await generate('openai/gpt-image-2', { width: 1080, height: 1350 }, 'A ceramic cup, studio light');
+      const run = await generate(
+        'openai/gpt-image-2-6-sunburst',
+        { width: 1080, height: 1350 },
+        'A ceramic cup, studio light',
+      );
       expect(run.params).toMatchObject({ resolution: '1k', ratio: '3:4', quality: 'low', samples: 1 });
       expect(settingParameters(run.detail).map((param) => param.id)).not.toContain('moderation');
       expect(run.size!.height).toBeGreaterThan(run.size!.width);
@@ -106,10 +110,10 @@ live('live Wiro AI API', () => {
   });
 
   it('rewrites a text with a chat model', { timeout: 120_000 }, async () => {
-    const { model: detail } = await api.getModel('openai/gpt-5-4-nano');
+    const { model: detail } = await api.getModel('openai/gpt-6-luna');
     const prompt = textPrompt(actionById('rewrite'), 'Plan your next trip in minutes', TONES[1], '');
     const params = buildParams(detail, initialValues(detail), { prompt, fixed: quickTextOverrides(detail) });
-    const result = await api.runToEnd('openai/gpt-5-4-nano', params);
+    const result = await api.runToEnd('openai/gpt-6-luna', params);
     expect(result.state).toBe('completed');
     const answer = cleanAnswer((await readAnswer(result)) ?? '');
     expect(answer.length).toBeGreaterThan(5);
