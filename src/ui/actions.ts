@@ -54,7 +54,7 @@ export interface Action {
 const IMAGE_MODELS = [
   'google/nano-banana-pro',
   'google/nano-banana-2',
-  'openai/gpt-image-2',
+  'openai/gpt-image-2-6-sunburst',
   'bytedance/seedream-v4-5',
   'black-forest-labs/flux-2-pro',
   'reve/create-v2',
@@ -66,7 +66,7 @@ const IMAGE_MODELS = [
 const EDIT_MODELS = [
   'google/nano-banana-pro',
   'google/nano-banana-2',
-  'openai/gpt-image-2',
+  'openai/gpt-image-2-6-sunburst',
   'bytedance/seedream-v4-5',
   'black-forest-labs/flux-2-pro',
   'alibaba/qwen-image-3-0-pro',
@@ -75,7 +75,7 @@ const EDIT_MODELS = [
 ];
 
 const TEXT_MODELS = [
-  'openai/gpt-5-4-nano',
+  'openai/gpt-6-luna',
   'openai/gpt-5-4-mini',
   'google/gemini-3-5-flash-lite',
   'google/gemini-3-5-flash',
@@ -292,7 +292,7 @@ export const ACTIONS: Action[] = [
     prompt: 'optional',
     promptLabel: 'Your own instruction',
     promptHint: 'Optional, for example: sound like a friendly travel app',
-    defaultModel: 'openai/gpt-5-4-nano',
+    defaultModel: 'openai/gpt-6-luna',
     featured: TEXT_MODELS,
     presets: { label: 'Tone', items: TONES },
   },
@@ -305,7 +305,7 @@ export const ACTIONS: Action[] = [
     input: 'text',
     output: 'text',
     prompt: 'hidden',
-    defaultModel: 'openai/gpt-5-4-nano',
+    defaultModel: 'openai/gpt-6-luna',
     featured: TEXT_MODELS,
     presets: { label: 'Length', items: LENGTHS },
   },
@@ -320,7 +320,7 @@ export const ACTIONS: Action[] = [
     input: 'text',
     output: 'text',
     prompt: 'hidden',
-    defaultModel: 'openai/gpt-5-4-nano',
+    defaultModel: 'openai/gpt-6-luna',
     featured: TEXT_MODELS,
     presets: { label: 'Into', items: LANGUAGES },
   },

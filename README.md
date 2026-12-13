@@ -33,7 +33,7 @@ The panel has five tabs: **Create**, **Edit**, **Text**, **Models** and **Histor
 - **Fills many layers at once.** With several layers selected, one run fills them in order: layer one gets image one, layer two gets image two. Turn on **One image per layer** and each layer gets its own run in its own shape, three at a time.
 - **Vector.** Describe an icon or illustration and it comes back as SVG, added as editable vector layers beside the selected layer or in the middle of your view. It uses GPT Image 2.6 Flare Custom or GPT Image 2.6 Sunburst Custom with SVG output.
 
-The image model list starts with popular models (Nano Banana Pro, Nano Banana 2, GPT Image 2, Seedream 4.5, FLUX.2 Pro, Reve Create, Grok Imagine, Qwen Image 3.0 Pro and P-Image), followed by the rest of the text-to-image models in the [Wiro AI catalog](https://wiro.ai/models). Search finds any of them by name.
+The image model list starts with popular models (Nano Banana Pro, Nano Banana 2, GPT Image 2.6 Sunburst, Seedream 4.5, FLUX.2 Pro, Reve Create, Grok Imagine, Qwen Image 3.0 Pro and P-Image), followed by the rest of the text-to-image models in the [Wiro AI catalog](https://wiro.ai/models). Search finds any of them by name.
 
 ![A vector icon placed beside the selected card](docs/screenshots/vector.png)
 
@@ -62,7 +62,7 @@ Select text layers, or frames that contain them, and pick an action. Each layer 
 - **Shorten** a bit, to half the length, to one line or to a few words.
 - **Translate** into 29 languages, including Spanish, French, German, Japanese, Chinese, Arabic and Turkish.
 
-The panel lists what changed, and Undo in Figma brings the old text back. A layer whose font is not installed is left as it was and named in the result. Text actions start on GPT-5.4 Nano and can use any chat model in the catalog.
+The panel lists what changed, and Undo in Figma brings the old text back. A layer whose font is not installed is left as it was and named in the result. Text actions start on GPT-6 Luna and can use any chat model in the catalog.
 
 ![Two text layers translated into Spanish](docs/screenshots/text.png)
 
