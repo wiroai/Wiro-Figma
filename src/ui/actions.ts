@@ -249,7 +249,12 @@ export const ACTIONS: Action[] = [
     output: 'image',
     prompt: 'hidden',
     defaultModel: 'xinntao/real-esrgan',
-    featured: ['xinntao/real-esrgan', 'wiro/image-restoration', 'wiroai/flux-upscaler', 'google/upscaler'],
+    featured: [
+      'xinntao/real-esrgan',
+      'wiro/image-restoration',
+      'kandinskylab/kandinsky-imagesr-2-0',
+      'google/upscaler',
+    ],
     placement: 'replace',
   },
   {
