@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { FitToggle, Link, ModelChooser, PriceLine, RunFooter, RunStatus, Settings, TargetLine } from './components';
-import { shortPricing } from './format';
+import { discountOf, shortPricing } from './format';
 import { inputDataUri } from './images';
 import {
   buildParams,
@@ -133,7 +133,7 @@ export function ModelsView() {
         }
       }
       const params = buildParams(detail, setup.values, { prompt, target: targetSize, touched: setup.touched, files });
-      const outcomes = await runner.execute([{ model, params, prompt: prompt || model }]);
+      const outcomes = await runner.execute([{ model, params, prompt: prompt || model }], discountOf(detail) > 0);
       const result = outcomes[0]?.result;
       if (!result || result.state !== 'completed') {
         const found = outcomeProblem(outcomes);

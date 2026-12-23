@@ -29,6 +29,9 @@ export const WAIT_SECONDS = 45;
 /** Failed waits in a row before the plugin stops waiting and offers to keep waiting. */
 const WAIT_RETRIES = 6;
 
+/** Reads of a finished task, a second apart, for a charge that is not booked yet. */
+const CHARGE_READS = 5;
+
 const AGENT_LINE =
   /\b(get_task|wait_for_task|list_tasks|run_model|kill_task|cancel_task|nextAction|tool)\b|task token/i;
 
@@ -250,6 +253,21 @@ export class WiroApi {
     handlers.onStarted?.(started);
     handlers.onUpdate?.(started);
     return this.waitToEnd(started, handlers);
+  }
+
+  /**
+   * A completed run with what was charged. Wiro books it a moment after the task ends; the result comes back without
+   * it when that takes longer, and at once when `signal` aborts.
+   */
+  async withCharge(result: TaskResult, tasktoken: string, signal?: AbortSignal): Promise<TaskResult> {
+    if (result.state !== 'completed' || typeof result.task.chargedUsd === 'number') return result;
+    for (let read = 0; read < CHARGE_READS && !signal?.aborted; read += 1) {
+      await this.pause(1000);
+      const current = await this.getTask(tasktoken, AbortSignal.timeout(3000)).catch(() => undefined);
+      const chargedUsd = current?.task.chargedUsd;
+      if (typeof chargedUsd === 'number') return { ...result, task: { ...result.task, chargedUsd } };
+    }
+    return result;
   }
 }
 

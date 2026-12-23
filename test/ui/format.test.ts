@@ -53,6 +53,16 @@ describe('formatUsd and shortPricing', () => {
     expect(shortPricing({ estimatedCostUsd: 0.02 })).toBe('about $0.02');
     expect(shortPricing({})).toBe('');
   });
+
+  it('takes the discount off, and a run at 100% off is free', () => {
+    const offer = (pricing: string) => shortPricing({ pricing, discountPercent: 60 });
+    expect(offer('$0.04 / per output')).toBe('$0.016 / image');
+    expect(offer('$0.15 to $0.5 / per request')).toBe('from $0.06 / run');
+    expect(offer('$0.15 to $0.5 / per run')).toBe('$0.06 to $0.20 / per run');
+    expect(offer('~$0.039349 per run (estimated)')).toBe('about $0.016');
+    expect(shortPricing({ estimatedCostUsd: 0.02, discountPercent: 50 })).toBe('about $0.01');
+    expect(shortPricing({ pricing: 'Set by the run when it ends: tokens.', discountPercent: 100 })).toBe('free');
+  });
 });
 
 describe('task wording', () => {

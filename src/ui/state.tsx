@@ -265,8 +265,8 @@ export const CONCURRENCY = 3;
 export interface Runner {
   state: RunState;
   busy: boolean;
-  /** Runs the jobs and returns one outcome per job, in order. */
-  execute: (jobs: Job[]) => Promise<JobOutcome[]>;
+  /** Runs the jobs and returns one outcome per job, in order. `discounted`: their model has a discount. */
+  execute: (jobs: Job[], discounted: boolean) => Promise<JobOutcome[]>;
   setFinishing: (message: string) => void;
   /** Ends the run with a done line: what came back, the time it took and its cost. */
   finish: (outcomes: JobOutcome[], what: string, warning?: string) => void;
@@ -321,7 +321,7 @@ export function useRunner(): Runner {
     return () => clearInterval(timer);
   }, [busy]);
 
-  async function execute(jobs: Job[]): Promise<JobOutcome[]> {
+  async function execute(jobs: Job[], discounted: boolean): Promise<JobOutcome[]> {
     const abort = new AbortController();
     controller.current = abort;
     tokens.current = new Map();
@@ -338,6 +338,7 @@ export function useRunner(): Runner {
       stopping: false,
     });
     const outcomes: JobOutcome[] = new Array(jobs.length);
+    const charges: Promise<void>[] = [];
     let next = 0;
     const update = (patch: Partial<Extract<RunState, { phase: 'running' }>>) =>
       setState((current) => (current.phase === 'running' ? { ...current, ...patch } : current));
@@ -369,7 +370,20 @@ export function useRunner(): Runner {
             onUpdate: (result) => update({ status: stateLabel(result) }),
           });
           outcomes[index] = { job, result };
-          if (token) app.removePending(token);
+          if (token && discounted) {
+            // Read while the next runs go on, so a batch does not wait after each run. The run stays pending until
+            // then: a plugin closed in between picks it up again.
+            const run = token;
+            const charged = app.services.api.withCharge(result, run, abort.signal);
+            charges.push(
+              charged.then((withCost) => {
+                outcomes[index] = { job, result: withCost };
+                app.removePending(run);
+              }),
+            );
+          } else if (token) {
+            app.removePending(token);
+          }
         } catch (error) {
           let stop = stopped.current.get(index);
           if (isAbort(error) && token && !stop) {
@@ -391,6 +405,7 @@ export function useRunner(): Runner {
       }
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, worker));
+    await Promise.all(charges);
     controller.current = null;
     return outcomes;
   }

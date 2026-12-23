@@ -15,7 +15,7 @@ import {
   TargetLine,
   Thumbs,
 } from './components';
-import { shortPricing } from './format';
+import { discountOf, shortPricing } from './format';
 import { inputDataUri } from './images';
 import {
   buildParams,
@@ -172,7 +172,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
       files: { [slot.param.id]: files },
     });
     const jobs: Job[] = Array.from({ length: jobsFor }, () => ({ model, params, prompt: text || action.label }));
-    const outcomes = await runner.execute(jobs);
+    const outcomes = await runner.execute(jobs, discountOf(modelDetail) > 0);
     const results = completed(outcomes);
     if (results.length === 0) return finishProblem(outcomes);
     runner.setFinishing('Placing');
@@ -235,7 +235,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
             prompt: text,
           },
         ];
-    const outcomes = await runner.execute(jobs);
+    const outcomes = await runner.execute(jobs, discountOf(modelDetail) > 0);
     if (completed(outcomes).length === 0) return finishProblem(outcomes);
     runner.setFinishing('Placing');
     let total = 0;
@@ -276,7 +276,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
       }),
       prompt: item.characters.slice(0, 200),
     }));
-    const outcomes = await runner.execute(jobs);
+    const outcomes = await runner.execute(jobs, discountOf(modelDetail) > 0);
     const answers = await Promise.all(
       outcomes.map(async (outcome) =>
         outcome.result?.state === 'completed' ? cleanAnswer((await readAnswer(outcome.result)) ?? '') : '',

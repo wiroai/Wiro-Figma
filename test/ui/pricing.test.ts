@@ -53,6 +53,26 @@ describe('quote', () => {
     );
   });
 
+  it('takes the discount off and names it', () => {
+    const run = { table: nano, params: { resolution: '1K' }, outputs: 2, runs: 1 };
+    expect(quote({ ...run, summary: { discountPercent: 50 } })).toEqual({
+      amount: 0.067,
+      line: '$0.067 for this run (50% off)',
+    });
+    expect(quote({ ...run, runs: 3, summary: { discountPercent: 100 } })).toEqual({
+      amount: 0,
+      line: 'Free (3 runs) (100% off)',
+    });
+    const usage = { pricing: 'Set by the run when it ends: tokens.', discountPercent: 50 };
+    expect(quote({ params: {}, outputs: 1, runs: 1, summary: { ...usage, estimatedCostUsd: 0.02 } }).line).toBe(
+      'About $0.01 (50% off), billed by usage',
+    );
+    expect(
+      quote({ params: {}, outputs: 1, runs: 1, summary: { pricing: '$0.005 / per request', discountPercent: 60 } })
+        .line,
+    ).toBe('$0.002 / run (60% off)');
+  });
+
   it('falls back to the catalog summary', () => {
     expect(quote({ params: {}, outputs: 1, runs: 1, summary: { pricing: '$0.005 / per request' } }).line).toBe(
       '$0.005 / run',

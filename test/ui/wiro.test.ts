@@ -59,6 +59,33 @@ describe('WiroApi.runToEnd', () => {
     expect(calls[1]!.args).toEqual({ tasktoken: 'tok', timeout_seconds: 45 });
   });
 
+  it('reads what a finished run was charged, which Wiro books a moment later', async () => {
+    const run = (state: TaskResult['state'], chargedUsd?: number) =>
+      task(state, { task: { token: 'tok', costUsd: 0.15, ...(chargedUsd === undefined ? {} : { chargedUsd }) } });
+    /** What was charged, and how often the finished task was read again. */
+    const charge = async (finished: ToolResult<TaskResult>, ...reads: Script) => {
+      const { mcp, calls } = fakeMcp({ get_task: reads });
+      const result = await new WiroApi(mcp, noPause).withCharge(finished.structured!, 'tok');
+      expect(result.state).toBe(finished.structured!.state);
+      return [result.task.chargedUsd, calls.length];
+    };
+    const open = run('completed');
+    const booked = run('completed', 0.06);
+    expect(await charge(open, open, new TypeError('Failed to fetch'), booked)).toEqual([0.06, 3]);
+    expect(await charge(open, ...Array.from({ length: 5 }, () => open))).toEqual([undefined, 5]);
+    expect(await charge(booked)).toEqual([0.06, 0]);
+    expect(await charge(run('failed'))).toEqual([undefined, 0]);
+  });
+
+  it('ends the wait for the charge on Cancel and keeps the finished result', async () => {
+    const { mcp, calls } = fakeMcp({ get_task: [] });
+    const cancel = new AbortController();
+    const finished = task('completed').structured!;
+    const result = await new WiroApi(mcp, async () => cancel.abort()).withCharge(finished, 'tok', cancel.signal);
+    expect(result).toBe(finished);
+    expect(calls).toHaveLength(1);
+  });
+
   it('tries failed waits again, server-side failures too, and never sends the run twice', async () => {
     const { mcp, calls } = fakeMcp({
       run_model: [task('submitted')],
