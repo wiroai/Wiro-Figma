@@ -1,4 +1,4 @@
-import { formatUsd, shortPricing } from './format';
+import { discountOf, formatUsd, shortPricing } from './format';
 import type { ModelSummary } from './types';
 
 // The price shown before a run. get_model_schema returns, beside the schema, a
@@ -85,23 +85,27 @@ export interface Quote {
 }
 
 /**
- * The price line for a run: the exact amount when the price table covers the
- * settings, otherwise the model's price summary from the catalog.
+ * The price line for a run after the model's discount: the exact amount when
+ * the price table covers the settings, otherwise the model's price summary from
+ * the catalog.
  */
 export function quote(options: {
   table?: PriceTable;
   params: Readonly<Record<string, unknown>>;
   outputs: number;
   runs: number;
-  summary?: Pick<ModelSummary, 'pricing' | 'estimatedCostUsd'>;
+  summary?: Pick<ModelSummary, 'pricing' | 'estimatedCostUsd' | 'discountPercent'>;
 }): Quote {
   const { table, params, runs } = options;
-  const times = runs > 1 ? ` (${runs} runs)` : '';
+  const discount = discountOf(options.summary);
+  const left = 1 - discount / 100;
+  const times = `${runs > 1 ? ` (${runs} runs)` : ''}${discount ? ` (${discount}% off)` : ''}`;
+  if (discount === 100) return { amount: 0, line: `Free${times}` };
   if (table) {
     const unitPrice = tablePrice(table, params);
     if (unitPrice !== undefined) {
       const perOutput = /output|image/.test(table.unit);
-      const amount = unitPrice * (perOutput ? Math.max(1, options.outputs) : 1) * Math.max(1, runs);
+      const amount = unitPrice * left * (perOutput ? Math.max(1, options.outputs) : 1) * Math.max(1, runs);
       return { amount, line: `${formatUsd(amount)} for this run${times}` };
     }
   }
@@ -111,7 +115,7 @@ export function quote(options: {
     return {
       line:
         typeof estimate === 'number'
-          ? `About ${formatUsd(estimate * Math.max(1, runs))}${times}, billed by usage`
+          ? `About ${formatUsd(estimate * left * Math.max(1, runs))}${times}, billed by usage`
           : `Billed by usage when the run ends${times}`,
     };
   }

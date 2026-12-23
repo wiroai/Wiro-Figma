@@ -265,8 +265,8 @@ export const CONCURRENCY = 3;
 export interface Runner {
   state: RunState;
   busy: boolean;
-  /** Runs the jobs and returns one outcome per job, in order. */
-  execute: (jobs: Job[]) => Promise<JobOutcome[]>;
+  /** Runs the jobs and returns one outcome per job, in order. `discounted`: their model has a discount. */
+  execute: (jobs: Job[], discounted: boolean) => Promise<JobOutcome[]>;
   setFinishing: (message: string) => void;
   /** Ends the run with a done line: what came back, the time it took and its cost. */
   finish: (outcomes: JobOutcome[], what: string, warning?: string) => void;
@@ -321,7 +321,7 @@ export function useRunner(): Runner {
     return () => clearInterval(timer);
   }, [busy]);
 
-  async function execute(jobs: Job[]): Promise<JobOutcome[]> {
+  async function execute(jobs: Job[], discounted: boolean): Promise<JobOutcome[]> {
     const abort = new AbortController();
     controller.current = abort;
     tokens.current = new Map();
@@ -354,6 +354,7 @@ export function useRunner(): Runner {
         try {
           const result = await app.services.api.runToEnd(job.model, job.params, {
             signal: abort.signal,
+            discounted,
             onStarted: (started) => {
               token = started.task.token!;
               tokens.current.set(index, token);
