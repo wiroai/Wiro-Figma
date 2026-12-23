@@ -307,6 +307,24 @@ export function App(props: { services: Services }) {
   const pendingRef = useRef<PendingRun[]>([]);
   const modelLists = useRef(new Map<string, Promise<ModelSummary[]>>());
   const details = useRef(new Map<string, Promise<ModelWithPricing>>());
+  const connection = useRef(0);
+
+  /** Tells whether the key connected now is still the one when a call that started here comes back. */
+  function sameConnection(): () => boolean {
+    const started = connection.current;
+    return () => connection.current === started;
+  }
+
+  /** Lets go of everything that belongs to the account connected until now. */
+  function endConnection() {
+    connection.current += 1;
+    modelLists.current.clear();
+    details.current.clear();
+    recentRef.current = [];
+    setRecent([]);
+    pendingRef.current = [];
+    setNotice(undefined);
+  }
 
   const openUrl = (url: string) => bridge.send({ type: 'open-url', url });
   const notify = (message: string, error?: boolean) => bridge.send({ type: 'notify', message, error });
@@ -329,9 +347,12 @@ export function App(props: { services: Services }) {
   }
 
   const refreshAccount = () => {
+    const same = sameConnection();
     api
       .getAccount()
-      .then(setAccount)
+      .then((next) => {
+        if (same()) setAccount(next);
+      })
       .catch(() => undefined);
   };
 
@@ -373,15 +394,17 @@ export function App(props: { services: Services }) {
     return pending;
   }
 
-  // Runs that were going when the plugin closed: wait for them and keep their results.
+  // Runs that were going when the plugin closed or the key was disconnected: wait for them and keep their results.
   function resume(runs: readonly PendingRun[]) {
     if (runs.length === 0) return;
+    const same = sameConnection();
     setNotice(`Finishing ${runs.length === 1 ? 'a run' : `${runs.length} runs`} from last time…`);
     let found = 0;
     void Promise.all(
       runs.map(async (run) => {
         try {
           const result = await api.waitToEnd(await api.getTask(run.tasktoken));
+          if (!same()) return;
           const images = recentFrom(result, run.model, run.prompt);
           if (images.length > 0) {
             addRecent(images);
@@ -390,12 +413,21 @@ export function App(props: { services: Services }) {
           savePending(pendingRef.current.filter((item) => item.tasktoken !== run.tasktoken));
         } catch (error) {
           // A task Wiro no longer knows is dropped; anything else is tried again next time.
-          if (error instanceof WiroToolError && /not found/i.test(error.message)) {
+          if (same() && error instanceof WiroToolError && /not found/i.test(error.message)) {
             savePending(pendingRef.current.filter((item) => item.tasktoken !== run.tasktoken));
           }
         }
       }),
-    ).then(() => setNotice(found > 0 ? `Results from last time are ready in History (${found}).` : undefined));
+    ).then(() => {
+      if (same()) setNotice(found > 0 ? `Results from last time are ready in History (${found}).` : undefined);
+    });
+  }
+
+  function applyKept(kept: { recent: RecentImage[]; pending: PendingRun[] }) {
+    recentRef.current = kept.recent;
+    setRecent(kept.recent);
+    pendingRef.current = kept.pending;
+    resume(kept.pending);
   }
 
   function applyInit(state: InitState) {
@@ -409,11 +441,14 @@ export function App(props: { services: Services }) {
       services.setCredentials(state.credentials);
       setCredentialsState(state.credentials);
       setView('main');
+      const same = sameConnection();
       api
         .getAccount()
-        .then(setAccount)
+        .then((next) => {
+          if (same()) setAccount(next);
+        })
         .catch((error: unknown) => {
-          if (error instanceof AuthError) setView('connect');
+          if (same() && error instanceof AuthError) setView('connect');
         });
       resume(state.pending);
     }
@@ -423,26 +458,35 @@ export function App(props: { services: Services }) {
   useEffect(() => {
     const stop = bridge.listen((message) => {
       if (message.type === 'init') applyInit(message);
+      if (message.type === 'kept') applyKept(message);
       if (message.type === 'selection') setSelection(message.selection);
     });
     bridge.send({ type: 'ready' });
     return stop;
   }, []);
 
-  const context: AppContext = useMemo(
-    () => ({
+  const context: AppContext = useMemo(() => {
+    // A run can end after another key connected: nothing of it goes to the new account.
+    const same = sameConnection();
+    const own =
+      <A extends unknown[]>(run: (...args: A) => void) =>
+      (...args: A) => {
+        if (same()) run(...args);
+      };
+    return {
       services,
       selection,
       preferences,
       latestPreferences: () => preferencesRef.current,
       updatePreferences,
       recent,
-      addRecent,
-      addPending: (run) =>
+      addRecent: own(addRecent),
+      addPending: own((run: PendingRun) =>
         savePending([run, ...pendingRef.current.filter((item) => item.tasktoken !== run.tasktoken)].slice(0, 10)),
-      removePending: (token) => savePending(pendingRef.current.filter((item) => item.tasktoken !== token)),
-      refreshAccount,
-      onAuthError: () => setView('connect'),
+      ),
+      removePending: own((token: string) => savePending(pendingRef.current.filter((item) => item.tasktoken !== token))),
+      refreshAccount: own(refreshAccount),
+      onAuthError: own(() => setView('connect')),
       openUrl,
       notify,
       listModels,
@@ -450,17 +494,15 @@ export function App(props: { services: Services }) {
       busy,
       setBusy,
       notice,
-    }),
-    [selection, preferences, recent, busy, notice],
-  );
+    };
+  }, [credentials, selection, preferences, recent, busy, notice]);
 
   function disconnect() {
     bridge.send({ type: 'clear-credentials' });
     services.setCredentials(null);
     setCredentialsState(null);
     setAccount(null);
-    modelLists.current.clear();
-    details.current.clear();
+    endConnection();
     setView('connect');
   }
 
@@ -473,6 +515,7 @@ export function App(props: { services: Services }) {
           services={services}
           openUrl={openUrl}
           onConnected={(next, nextAccount) => {
+            endConnection();
             setCredentialsState(next);
             setAccount(nextAccount);
             setView('main');

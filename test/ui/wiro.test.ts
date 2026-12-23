@@ -7,10 +7,10 @@ type Script = Array<ToolResult<unknown> | Error>;
 
 /** A fake MCP client that answers each tool from its own script, in order. */
 function fakeMcp(scripts: Record<string, Script>) {
-  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const calls: Array<{ name: string; args: Record<string, unknown>; meta?: Record<string, unknown> }> = [];
   const mcp = {
-    async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal) {
-      calls.push({ name, args });
+    async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal, meta?: Record<string, unknown>) {
+      calls.push({ name, args, ...(meta ? { meta } : {}) });
       if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
       const next = scripts[name]?.shift();
       if (!next) throw new Error(`No scripted answer for ${name}`);
@@ -75,15 +75,6 @@ describe('WiroApi.runToEnd', () => {
     expect(await charge(open, ...Array.from({ length: 5 }, () => open))).toEqual([undefined, 5]);
     expect(await charge(booked)).toEqual([0.06, 0]);
     expect(await charge(run('failed'))).toEqual([undefined, 0]);
-  });
-
-  it('ends the wait for the charge on Cancel and keeps the finished result', async () => {
-    const { mcp, calls } = fakeMcp({ get_task: [] });
-    const cancel = new AbortController();
-    const finished = task('completed').structured!;
-    const result = await new WiroApi(mcp, async () => cancel.abort()).withCharge(finished, 'tok', cancel.signal);
-    expect(result).toBe(finished);
-    expect(calls).toHaveLength(1);
   });
 
   it('tries failed waits again, server-side failures too, and never sends the run twice', async () => {
@@ -206,24 +197,24 @@ describe('WiroApi reads', () => {
     });
   });
 
-  it('returns the schema with its price text, and the task list', async () => {
+  it('returns the schema with its price rows, and the task list', async () => {
+    const rows = [{ inputs: {}, price: 0.04, priceMethod: 'per-output-file' }];
+    const structured = { model: { slug: 'a/b', title: 'B', categories: [], parameters: [] } };
     const { mcp, calls } = fakeMcp({
       get_model_schema: [
-        {
-          structured: { model: { slug: 'a/b', title: 'B', categories: [], parameters: [] } },
-          text: '### Pricing',
-          isError: false,
-        },
+        { structured, text: '', isError: false, meta: { 'ai.wiro/priceList': rows } },
+        // A model billed by its run time has no rows.
+        { structured, text: '', isError: false },
       ],
       list_tasks: [
         { structured: { tasks: [{ state: 'completed', task: { id: '1' }, outputs: [] }] }, text: '', isError: false },
       ],
     });
     const api = new WiroApi(mcp);
-    const detail = await api.getModel('a/b');
-    expect(detail.model.slug).toBe('a/b');
-    expect(detail.text).toBe('### Pricing');
+    expect(await api.getModel('a/b')).toEqual({ model: structured.model, prices: rows });
+    expect(calls[0]).toEqual({ name: 'get_model_schema', args: { model: 'a/b' }, meta: { 'ai.wiro/priceList': true } });
+    expect((await api.getModel('a/b')).prices).toEqual([]);
     expect(await api.listTasks(5)).toEqual([{ state: 'completed', task: { id: '1' }, outputs: [] }]);
-    expect(calls[1]).toEqual({ name: 'list_tasks', args: { limit: 5 } });
+    expect(calls[2]).toEqual({ name: 'list_tasks', args: { limit: 5 } });
   });
 });

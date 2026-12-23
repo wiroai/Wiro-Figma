@@ -45,23 +45,37 @@ describe('formatUsd and shortPricing', () => {
   });
 
   it('shortens the price lines of search_models', () => {
-    expect(shortPricing({ pricing: '$0.04 / per output' })).toBe('$0.04 / image');
-    expect(shortPricing({ pricing: '$0.005 / per request' })).toBe('$0.005 / run');
-    expect(shortPricing({ pricing: '$0.14 to $0.24 / per output' })).toBe('from $0.14 / image');
+    expect(shortPricing({ pricing: '$0.04 / per output file' })).toBe('$0.04 / image');
+    expect(shortPricing({ pricing: '$0.005 / per run' })).toBe('$0.005 / run');
+    expect(
+      shortPricing({
+        pricing: '$0.003 to $0.712 / per output file, plus $0.01 per input image, on every output file',
+      }),
+    ).toBe('from $0.003 / image');
+    expect(
+      shortPricing({
+        pricing: '$0.03 per run for an output image up to 1024 x 1024 pixels, plus $0.015 per further block',
+      }),
+    ).toBe('from $0.03 / image');
+    expect(shortPricing({ pricing: '$0.009 to $0.024 / per second of input video' })).toBe(
+      'from $0.009 / second of input video',
+    );
+    expect(shortPricing({ pricing: '$0 / per run' })).toBe('free');
     expect(shortPricing({ pricing: '~$0.039349 per run (estimated)' })).toBe('about $0.039');
-    expect(shortPricing({ pricing: 'Set by the run when it ends: tokens.' })).toBe('by usage');
+    expect(shortPricing({ pricing: 'Set when the run ends: $2.00 per 1M input tokens.' })).toBe('by usage');
+    expect(shortPricing({ pricing: 'Set when the run ends (listed estimate $0.02): tokens.' })).toBe('about $0.02');
     expect(shortPricing({ estimatedCostUsd: 0.02 })).toBe('about $0.02');
     expect(shortPricing({})).toBe('');
   });
 
   it('takes the discount off, and a run at 100% off is free', () => {
     const offer = (pricing: string) => shortPricing({ pricing, discountPercent: 60 });
-    expect(offer('$0.04 / per output')).toBe('$0.016 / image');
-    expect(offer('$0.15 to $0.5 / per request')).toBe('from $0.06 / run');
-    expect(offer('$0.15 to $0.5 / per run')).toBe('$0.06 to $0.20 / per run');
+    expect(offer('$0.04 / per output file')).toBe('$0.016 / image');
+    expect(offer('$0.15 to $0.5 / per run')).toBe('from $0.06 / run');
+    expect(offer('$0.005 per second of run time')).toBe('$0.002 per second of run time');
     expect(offer('~$0.039349 per run (estimated)')).toBe('about $0.016');
     expect(shortPricing({ estimatedCostUsd: 0.02, discountPercent: 50 })).toBe('about $0.01');
-    expect(shortPricing({ pricing: 'Set by the run when it ends: tokens.', discountPercent: 100 })).toBe('free');
+    expect(shortPricing({ pricing: 'Set when the run ends: tokens.', discountPercent: 100 })).toBe('free');
   });
 });
 
@@ -78,6 +92,8 @@ describe('task wording', () => {
     expect(taskCost(result('completed', {}, { costUsd: 0.05, chargedUsd: 0.04 }))).toBe(0.04);
     expect(taskCost(result('completed', {}, { costUsd: 0.05 }))).toBe(0.05);
     expect(taskCost(result('completed'))).toBeUndefined();
+    // A failed run costs nothing, whatever its list price.
+    expect(taskCost(result('failed', {}, { costUsd: 0.05 }))).toBeUndefined();
     expect(elapsedLabel(75_000)).toBe('1 min 15 s');
   });
 });

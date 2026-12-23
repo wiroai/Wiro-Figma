@@ -6,9 +6,8 @@ import type { Bridge } from './bridge';
 import { describeError, elapsedLabel, formatUsd, stateLabel, taskCost, type ErrorView } from './format';
 import { AuthError } from './mcp';
 import { initialValues, isFileParameter, orderModels, settingParameters, type SettingOptions } from './models';
-import { parsePriceTable, type PriceTable } from './pricing';
 import { recentFrom } from './results';
-import type { ModelDetail, ModelSummary, TaskResult } from './types';
+import type { ModelDetail, ModelSummary, PriceRow, TaskResult } from './types';
 import { isAbort, WaitError, WiroApi, WiroToolError, type ModelWithPricing } from './wiro';
 import type { Credentials } from '../shared/messages';
 
@@ -99,7 +98,8 @@ export interface ModelSetup {
   summary?: ModelSummary;
   detail: ModelDetail | null;
   detailError?: string;
-  priceTable?: PriceTable;
+  /** The chosen model's price rows. */
+  prices: readonly PriceRow[];
   values: Record<string, string>;
   touched: ReadonlySet<string>;
   setValue: (id: string, value: string) => void;
@@ -107,7 +107,7 @@ export interface ModelSetup {
 
 /**
  * The model an action uses: its list (from Wiro's categories), the chosen
- * model's schema and price table, and the settings the user changed, which
+ * model's schema and price rows, and the settings the user changed, which
  * are saved per model and checked against the current schema.
  */
 export function useModelSetup(source: ModelSource, options: SettingOptions = {}): ModelSetup {
@@ -120,7 +120,7 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
   const [modelsError, setModelsError] = useState<{ key: string; message: string }>();
   const [detail, setDetail] = useState<ModelDetail | null>(null);
   const [detailError, setDetailError] = useState<string>();
-  const [priceTable, setPriceTable] = useState<PriceTable>();
+  const [prices, setPrices] = useState<readonly PriceRow[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const preferences = useRef(app.preferences);
@@ -151,12 +151,12 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
     let current = true;
     setDetail(null);
     setDetailError(undefined);
-    setPriceTable(undefined);
+    setPrices([]);
     // No model yet: the Models tab picks the category's first one once the list loads.
     if (!slug) return;
     app
       .modelDetail(slug)
-      .then(({ model, text }) => {
+      .then(({ model, prices: rows }) => {
         if (!current) return;
         const start = initialValues(model, options);
         const kept: Record<string, string> = {};
@@ -176,7 +176,7 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
           kept[param.id] = value;
         }
         setDetail(model);
-        setPriceTable(parsePriceTable(text));
+        setPrices(rows);
         setValues({ ...start, ...kept });
         setTouched(new Set(Object.keys(kept)));
       })
@@ -221,7 +221,7 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
     summary,
     detail,
     detailError,
-    priceTable,
+    prices,
     values,
     touched,
     setValue,
@@ -342,6 +342,18 @@ export function useRunner(): Runner {
     let next = 0;
     const update = (patch: Partial<Extract<RunState, { phase: 'running' }>>) =>
       setState((current) => (current.phase === 'running' ? { ...current, ...patch } : current));
+    const keep = (index: number, result: TaskResult, token: string) => {
+      const job = jobs[index]!;
+      outcomes[index] = { job, result };
+      if (!discounted) return app.removePending(token);
+      // The charge is read while the next runs go on, so a batch does not wait after each run, and after Cancel too.
+      // The run stays pending until then: a plugin closed in between picks it up again.
+      const charged = app.services.api.withCharge(result, token).then((withCost) => {
+        outcomes[index] = { job, result: withCost };
+        app.removePending(token);
+      });
+      charges.push(charged);
+    };
 
     const worker = async () => {
       while (next < jobs.length) {
@@ -369,31 +381,17 @@ export function useRunner(): Runner {
             },
             onUpdate: (result) => update({ status: stateLabel(result) }),
           });
-          outcomes[index] = { job, result };
-          if (token && discounted) {
-            // Read while the next runs go on, so a batch does not wait after each run. The run stays pending until
-            // then: a plugin closed in between picks it up again.
-            const run = token;
-            const charged = app.services.api.withCharge(result, run, abort.signal);
-            charges.push(
-              charged.then((withCost) => {
-                outcomes[index] = { job, result: withCost };
-                app.removePending(run);
-              }),
-            );
-          } else if (token) {
-            app.removePending(token);
-          }
+          // runToEnd always calls onStarted before it returns.
+          keep(index, result, token!);
         } catch (error) {
           let stop = stopped.current.get(index);
           if (isAbort(error) && token && !stop) {
             // The task started while Cancel was stopping the others: stop it too.
             stop = await app.services.api.stop(token);
           }
-          if (isAbort(error) && stop && !stop.stopped && stop.result?.state === 'completed') {
+          if (isAbort(error) && token && stop && !stop.stopped && stop.result?.state === 'completed') {
             // The task had already finished when Cancel came: keep its result.
-            outcomes[index] = { job, result: stop.result };
-            if (token) app.removePending(token);
+            keep(index, stop.result, token);
           } else {
             outcomes[index] = { job, error };
             const confirmedStop = isAbort(error) && stop?.stopped;

@@ -4,7 +4,6 @@ import { discountOf, shortPricing } from './format';
 import { inputDataUri } from './images';
 import {
   buildParams,
-  countParameter,
   defaultFileChoice,
   fileSlots,
   invalidJson,
@@ -76,11 +75,9 @@ export function ModelsView() {
   const needsPrompt = !!promptParam?.required && !prompt.trim();
   const target = selection.targets[0];
   const targetSize = target ? { width: target.width, height: target.height } : undefined;
-  const preview = detail
-    ? buildParams(detail, setup.values, { prompt: prompt || 'prompt', target: targetSize, touched: setup.touched })
-    : undefined;
-  const countParam = detail ? countParameter(detail) : undefined;
-  const outputs = Number(preview?.[countParam?.id ?? ''] ?? 1) || 1;
+  const plannedRuns = detail
+    ? [buildParams(detail, setup.values, { prompt, target: targetSize, touched: setup.touched, files: filled })]
+    : [];
   const problem = !detail
     ? undefined
     : badJson.length > 0
@@ -293,7 +290,7 @@ export function ModelsView() {
         <Settings setup={setup} options={{}} target={targetSize} />
         <TargetLine selection={selection} extra={<FitToggle />} />
         {problem && <div class="notice">{problem}</div>}
-        <PriceLine setup={setup} params={preview} outputs={outputs} runs={1} />
+        <PriceLine setup={setup} runs={plannedRuns} />
         <RunStatus runner={runner} />
 
         {answer && (

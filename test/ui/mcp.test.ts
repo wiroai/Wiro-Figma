@@ -47,6 +47,19 @@ describe('McpClient', () => {
     });
   });
 
+  it("sends what a call asks for in _meta and returns the result's _meta", async () => {
+    const { mcp, calls } = client((_, id) =>
+      respond(JSON.stringify({ jsonrpc: '2.0', id, result: { content: [], _meta: { rows: [1] } } })),
+    );
+    const result = await mcp.callTool('get_model_schema', { model: 'a/b' }, undefined, { rows: true });
+    expect(result.meta).toEqual({ rows: [1] });
+    expect(JSON.parse(String(calls[0]!.init.body)).params).toEqual({
+      name: 'get_model_schema',
+      arguments: { model: 'a/b' },
+      _meta: { rows: true },
+    });
+  });
+
   it('joins key and secret for signature-based projects', () => {
     expect(bearerToken({ apiKey: 'k' })).toBe('k');
     expect(bearerToken({ apiKey: 'k', apiSecret: 's' })).toBe('k:s');

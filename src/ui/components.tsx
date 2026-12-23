@@ -214,21 +214,11 @@ export function TargetLine(props: { selection: SelectionInfo; extra?: preact.Com
   );
 }
 
-export function PriceLine(props: {
-  setup: ModelSetup;
-  params: Record<string, unknown> | undefined;
-  outputs: number;
-  runs: number;
-}) {
-  if (!props.setup.detail || !props.params) return null;
-  const { line } = quote({
-    table: props.setup.priceTable,
-    params: props.params,
-    outputs: props.outputs,
-    runs: props.runs,
-    summary: props.setup.summary,
-  });
-  return <p class="price-line">{line}</p>;
+/** What the runs about to start cost; `runs` holds the params of each one. */
+export function PriceLine(props: { setup: ModelSetup; runs: ReadonlyArray<Record<string, unknown>> }) {
+  const { detail, prices } = props.setup;
+  if (!detail || props.runs.length === 0) return null;
+  return <p class="price-line">{quote({ prices, detail, runs: props.runs }).line}</p>;
 }
 
 /** The run's progress, its result line or its error. */

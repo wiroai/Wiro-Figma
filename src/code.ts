@@ -3,12 +3,12 @@ import { isAllowedLink, isRequest } from './main/guards';
 import { insertText, layerName, PlacementError, placedMessage, placeImages, placeSvg } from './main/placement';
 import { describeSelection } from './main/selection';
 import {
+  clearCredentials,
   loadState,
   saveCredentials,
   savePending,
   savePreferences,
   saveRecent,
-  STORAGE_KEYS,
   type Storage,
 } from './main/storage';
 import type { MainToUi, Request, UiToMain } from './shared/messages';
@@ -67,11 +67,14 @@ async function handle(message: UiToMain): Promise<void> {
       post({ type: 'init', ...state, selection: describeSelection(figma.currentPage.selection) });
       return;
     }
-    case 'save-credentials':
+    case 'save-credentials': {
       await saveCredentials(storage, message.credentials);
+      const { recent, pending } = await loadState(storage);
+      post({ type: 'kept', recent, pending });
       return;
+    }
     case 'clear-credentials':
-      await storage.deleteAsync(STORAGE_KEYS.credentials);
+      await clearCredentials(storage);
       return;
     case 'save-preferences':
       await savePreferences(storage, message.preferences);

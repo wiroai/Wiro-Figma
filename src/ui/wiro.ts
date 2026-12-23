@@ -1,5 +1,5 @@
 import { AuthError, McpError, type McpClient } from './mcp';
-import type { Account, ModelDetail, ModelPage, TaskResult } from './types';
+import type { Account, ModelDetail, ModelPage, PriceRow, TaskResult } from './types';
 
 // The Wiro MCP tools the plugin uses. A tool error (isError) becomes an
 // exception with a message written for people: the tools also address AI
@@ -100,10 +100,13 @@ export function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
+/** The key of a model's price rows in the _meta of get_model_schema, which gives them when a call asks. */
+const PRICE_LIST = 'ai.wiro/priceList';
+
 export interface ModelWithPricing {
   model: ModelDetail;
-  /** The text the schema tool returns beside the structured schema; it holds the price table. */
-  text: string;
+  /** The model's price rows; none on a model billed by its run time. */
+  prices: PriceRow[];
 }
 
 export interface TaskListItem {
@@ -122,11 +125,12 @@ export class WiroApi {
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
-  ): Promise<{ structured: T; text: string }> {
-    const result = await this.mcp.callTool<T>(name, args, signal);
+    meta?: Record<string, unknown>,
+  ): Promise<{ structured: T; meta?: Record<string, unknown> }> {
+    const result = await this.mcp.callTool<T>(name, args, signal, meta);
     if (result.isError) throw toolError(result.text);
     if (result.structured === undefined) throw new McpError(`${name} returned no data.`);
-    return { structured: result.structured, text: result.text };
+    return { structured: result.structured, meta: result.meta };
   }
 
   private async call<T>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
@@ -153,8 +157,14 @@ export class WiroApi {
   }
 
   async getModel(slug: string, signal?: AbortSignal): Promise<ModelWithPricing> {
-    const result = await this.callFull<{ model: ModelDetail }>('get_model_schema', { model: slug }, signal);
-    return { model: result.structured.model, text: result.text };
+    const { structured, meta } = await this.callFull<{ model: ModelDetail }>(
+      'get_model_schema',
+      { model: slug },
+      signal,
+      { [PRICE_LIST]: true },
+    );
+    const prices = meta?.[PRICE_LIST];
+    return { model: structured.model, prices: Array.isArray(prices) ? (prices as PriceRow[]) : [] };
   }
 
   /** The account's recent tasks, newest first. */
@@ -257,11 +267,11 @@ export class WiroApi {
 
   /**
    * A completed run with what was charged. Wiro books it a moment after the task ends; the result comes back without
-   * it when that takes longer, and at once when `signal` aborts.
+   * it when that takes longer.
    */
-  async withCharge(result: TaskResult, tasktoken: string, signal?: AbortSignal): Promise<TaskResult> {
+  async withCharge(result: TaskResult, tasktoken: string): Promise<TaskResult> {
     if (result.state !== 'completed' || typeof result.task.chargedUsd === 'number') return result;
-    for (let read = 0; read < CHARGE_READS && !signal?.aborted; read += 1) {
+    for (let read = 0; read < CHARGE_READS; read += 1) {
       await this.pause(1000);
       const current = await this.getTask(tasktoken, AbortSignal.timeout(3000)).catch(() => undefined);
       const chargedUsd = current?.task.chargedUsd;

@@ -35,6 +35,8 @@ export interface ToolResult<T> {
   /** The text content blocks joined, for errors and tools without structured output. */
   text: string;
   isError: boolean;
+  /** The result's _meta, where a tool puts what a call's own _meta asked for. */
+  meta?: Record<string, unknown>;
 }
 
 interface JsonRpcResponse {
@@ -44,6 +46,7 @@ interface JsonRpcResponse {
     content?: Array<{ type: string; text?: string }>;
     structuredContent?: unknown;
     isError?: boolean;
+    _meta?: Record<string, unknown>;
   };
   error?: { code: number; message: string };
 }
@@ -92,7 +95,12 @@ export class McpClient {
     private readonly endpoint = MCP_ENDPOINT,
   ) {}
 
-  async callTool<T>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult<T>> {
+  async callTool<T>(
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+    meta?: Record<string, unknown>,
+  ): Promise<ToolResult<T>> {
     const credentials = this.credentials();
     if (!credentials) throw new AuthError('Connect your Wiro AI API key first.');
     const id = this.nextId++;
@@ -104,7 +112,12 @@ export class McpClient {
         'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
         Authorization: `Bearer ${bearerToken(credentials)}`,
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name, arguments: args, ...(meta ? { _meta: meta } : {}) },
+      }),
       signal,
     });
     if (response.status === 401 || response.status === 403) throw new AuthError();
@@ -126,7 +139,12 @@ export class McpClient {
       .filter((block) => block.type === 'text')
       .map((block) => block.text ?? '')
       .join('\n');
-    return { structured: result.structuredContent as T | undefined, text, isError: result.isError === true };
+    return {
+      structured: result.structuredContent as T | undefined,
+      text,
+      isError: result.isError === true,
+      ...(result._meta ? { meta: result._meta } : {}),
+    };
   }
 }
 

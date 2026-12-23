@@ -75,6 +75,10 @@ describe('main thread', () => {
     await send({ type: 'clear-credentials' });
     await send({ type: 'ready' });
     expect((lastPosted(fake) as { credentials: unknown }).credentials).toBeNull();
+    await send({ type: 'save-credentials', credentials: { apiKey: 'key' } });
+    expect(lastPosted(fake)).toMatchObject({ type: 'kept', recent: [], pending: [{ tasktoken: 't' }] });
+    await send({ type: 'save-credentials', credentials: { apiKey: 'another' } });
+    expect(lastPosted(fake)).toEqual({ type: 'kept', recent: [], pending: [] });
   });
 
   it('answers a place request with the result and tells the user', async () => {
