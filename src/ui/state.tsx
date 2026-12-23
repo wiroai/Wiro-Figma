@@ -370,11 +370,19 @@ export function useRunner(): Runner {
             onUpdate: (result) => update({ status: stateLabel(result) }),
           });
           outcomes[index] = { job, result };
-          if (token) app.removePending(token);
           if (token && discounted) {
-            // Read while the next runs go on, so a batch does not wait after each run.
-            const charged = app.services.api.withCharge(result, token, abort.signal);
-            charges.push(charged.then((withCost) => void (outcomes[index] = { job, result: withCost })));
+            // Read while the next runs go on, so a batch does not wait after each run. The run stays pending until
+            // then: a plugin closed in between picks it up again.
+            const run = token;
+            const charged = app.services.api.withCharge(result, run, abort.signal);
+            charges.push(
+              charged.then((withCost) => {
+                outcomes[index] = { job, result: withCost };
+                app.removePending(run);
+              }),
+            );
+          } else if (token) {
+            app.removePending(token);
           }
         } catch (error) {
           let stop = stopped.current.get(index);
