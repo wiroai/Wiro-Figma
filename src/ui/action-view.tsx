@@ -62,6 +62,9 @@ const RUN_LABELS: Record<Action['id'], string> = {
 
 const COUNTS = ['1', '2', '3', '4'] as const;
 
+/** One image per layer fills at most this many layers at a time. */
+const MAX_BATCH = 500;
+
 interface TextChange {
   name: string;
   before: string;
@@ -124,12 +127,16 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
     ...(action.input === 'text' && detail ? quickTextOverrides(detail) : {}),
     ...(countParam && variations > 1 ? { [countParam.id]: String(variations) } : {}),
   };
-  const fakeFiles = imageSlot ? { [imageSlot.param.id]: ['selected'] } : {};
+  // The images a run sends: the selected layer, and the second one when it gives the style.
+  const usesStyleLayer = action.id === 'style' && layers > 1 && imageSlot?.mode === 'list';
+  const fakeFiles: Record<string, string[]> = imageSlot
+    ? { [imageSlot.param.id]: usesStyleLayer ? ['selected', 'style'] : ['selected'] }
+    : {};
   const missing = detail ? missingRequired(detail, setup.values, { fixed, files: fakeFiles }) : [];
   const badJson = detail ? invalidJson(detail, setup.values) : [];
   const batch = action.id === 'generate' && perLayer === 'true' && targets.length > 1;
   const jobsFor = action.id === 'variations' && !countParam ? variations : 1;
-  const runs = batch ? targets.length : action.input === 'text' ? Math.max(1, selection.texts) : jobsFor;
+  const sameRuns = action.input === 'text' ? Math.max(1, selection.texts) : jobsFor;
   const problem = blocker(action, detail, {
     prompt,
     layers,
@@ -138,16 +145,15 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
     missing,
     badJson,
   });
-  const promptForPrice = action.input === 'text' ? 'text' : prompt || 'prompt';
-  const previewParams = detail
-    ? buildParams(detail, setup.values, {
-        prompt: promptForPrice,
-        target: action.output === 'svg' ? undefined : targetSize,
-        touched: setup.touched,
-        fixed,
-      })
-    : undefined;
-  const outputs = Number(previewParams?.[countParam?.id ?? ''] ?? 1) || 1;
+  // The runs the price line counts. One image per layer has a run in each layer's own shape.
+  const shapes: Array<Size | undefined> = batch
+    ? targets.slice(0, MAX_BATCH)
+    : Array.from({ length: sameRuns }, () => (action.output === 'svg' ? undefined : targetSize));
+  const plannedRuns = detail
+    ? shapes.map((target) =>
+        buildParams(detail, setup.values, { prompt, target, touched: setup.touched, fixed, files: fakeFiles }),
+      )
+    : [];
 
   const meta = (model: string, text: string, taskId?: string) => ({ name: text || action.label, model, taskId });
 
@@ -209,7 +215,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
   }
 
   async function runGenerate(model: string, modelDetail: ModelDetail) {
-    const snapshot = targets.slice(0, 500);
+    const snapshot = targets.slice(0, MAX_BATCH);
     const text = prompt.trim();
     const jobs: Job[] = batch
       ? snapshot.map((target) => ({
@@ -364,7 +370,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
         {action.input === 'image' && (
           <div class={source ? 'source' : 'source empty'}>
             {source
-              ? action.id === 'style' && layers > 1 && imageSlot?.mode === 'list'
+              ? usesStyleLayer
                 ? `Uses ${source}, in the style of the second selected layer`
                 : `Uses ${source}`
               : 'Select a layer to use its image'}
@@ -385,7 +391,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
             value={preset?.id ?? ''}
             onChange={setPresetId}
           />
-        ) : action.presets && !(action.id === 'style' && layers > 1 && imageSlot?.mode === 'list') ? (
+        ) : action.presets && !usesStyleLayer ? (
           <Chips
             label={action.presets.label}
             items={action.presets.items}
@@ -454,7 +460,7 @@ export function ActionView(props: { action: Action; header?: preact.ComponentChi
         {placementChoice}
 
         {problem && <div class="notice">{problem}</div>}
-        <PriceLine setup={setup} params={previewParams} outputs={outputs} runs={runs} />
+        <PriceLine setup={setup} runs={plannedRuns} />
         <RunStatus runner={runner} />
 
         {textChanges.length > 0 && (

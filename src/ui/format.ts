@@ -33,20 +33,21 @@ export function shortPricing(model: Pick<ModelSummary, 'pricing' | 'estimatedCos
   const usd = (listed: string | number) => formatUsd(Number(listed) * (1 - discount / 100));
   const text = (model.pricing ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return typeof model.estimatedCostUsd === 'number' ? `about ${usd(model.estimatedCostUsd)}` : '';
-  if (/^\$0 \/ per (request|output)/i.test(text)) return 'free';
   if (/^per second of run time|^no fixed price/i.test(text)) return 'by run time';
-  if (/^set by the run/i.test(text)) {
-    const estimate = /listed estimate \$([0-9.]+)/i.exec(text);
+  if (/^set when the run ends|^billed turn by turn/i.test(text)) {
+    const estimate = /^set when the run ends \(listed estimate \$([0-9.]+)\)/i.exec(text);
     return estimate ? `about ${usd(estimate[1]!)}` : 'by usage';
   }
   const estimated = /^~\$([0-9.]+) per run/i.exec(text);
   if (estimated) return `about ${usd(estimated[1]!)}`;
-  const range = /^\$([0-9.]+(?:e-?\d+)?) to \$[0-9.]+(?:e-?\d+)? \/ per (request|output)/i.exec(text);
-  if (range) return `from ${usd(range[1]!)} / ${range[2]!.toLowerCase() === 'request' ? 'run' : 'image'}`;
   const pixel = /^\$([0-9.]+(?:e-?\d+)?)(?: to \$[0-9.]+)? per run for an output image/i.exec(text);
   if (pixel) return `from ${usd(pixel[1]!)} / image`;
-  const fixed = /^\$([0-9.]+(?:e-?\d+)?) \/ per (request|output)/i.exec(text);
-  if (fixed) return `${usd(fixed[1]!)} / ${fixed[2]!.toLowerCase() === 'request' ? 'run' : 'image'}`;
+  const priced = /^\$([0-9.]+(?:e-?\d+)?)( to \$[0-9.]+(?:e-?\d+)?)? \/ per ([a-z ]+)/i.exec(text);
+  if (priced) {
+    const [, low, higher, unit] = priced;
+    if (Number(low) === 0 && !higher) return 'free';
+    return `${higher ? 'from ' : ''}${usd(low!)} / ${unit === 'output file' ? 'image' : unit}`;
+  }
   const shown = discount ? text.replace(/\$([0-9.]+(?:e-?\d+)?)/gi, (_, listed: string) => usd(listed)) : text;
   return shown.length > 40 ? `${shown.slice(0, 39)}…` : shown;
 }

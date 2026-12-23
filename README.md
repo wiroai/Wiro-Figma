@@ -125,7 +125,7 @@ The plugin stores four things in Figma's `clientStorage` on your computer: the A
 
 ## Pricing
 
-Each run is billed to your Wiro AI account at the model's price. The panel shows the price in one line before you run: the exact amount when the model's price table covers your settings (for example $0.067 for one 1K image from Nano Banana 2), multiplied by the images and runs, or the catalog price otherwise. Chat models are billed by usage, which comes to a fraction of a cent for a text layer. After each run the panel shows what it cost. Placing a recent image or a task from History again is free. Add funds at [wiro.ai/panel/billing](https://wiro.ai/panel/billing).
+Each run is billed to your Wiro AI account at the model's price. The panel shows the price in one line before you run: the exact amount for your settings when it is known up front (for example $0.067 for one 1K image from Nano Banana 2), with every run, output image and input image counted. It shows a range when the model decides how many images it makes or when the size of your image sets the price, and the rate when the length of a video does. Chat models are billed by usage, which comes to a fraction of a cent for a text layer. After each run the panel shows what it cost. Placing a recent image or a task from History again is free. Add funds at [wiro.ai/panel/billing](https://wiro.ai/panel/billing).
 
 ## Development
 

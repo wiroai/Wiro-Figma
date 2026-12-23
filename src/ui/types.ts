@@ -38,6 +38,19 @@ export interface ModelDetail extends ModelSummary {
   parameters: Array<{ title: string; items: ModelParameter[] }>;
 }
 
+/** One row of a model's price list, as Wiro AI bills it. */
+export interface PriceRow {
+  /** The settings a run needs for this price; "QUANTITY:2" asks for two files or more. */
+  inputs: Record<string, string | number | boolean>;
+  price: number;
+  /** What `price` is for: per-run, per-output-file and so on. */
+  priceMethod: string;
+  /** Per megapixel: each block of the output image after the first. */
+  priceExtra?: number;
+  /** What each input image adds: to every output file, or per block of its own pixels. */
+  priceInput?: number;
+}
+
 export type TaskState = 'submitted' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 export interface TaskOutput {

@@ -11,7 +11,7 @@ import {
   requiredFile,
   settingParameters,
 } from '../../src/ui/models';
-import { parsePriceTable, quote } from '../../src/ui/pricing';
+import { quote } from '../../src/ui/pricing';
 import { readAnswer, recentFrom } from '../../src/ui/results';
 import { WiroApi } from '../../src/ui/wiro';
 
@@ -35,7 +35,7 @@ async function download(url: string) {
 }
 
 async function generate(slug: string, target: { width: number; height: number } | undefined, prompt: string) {
-  const { model: detail, text } = await api.getModel(slug);
+  const { model: detail, prices } = await api.getModel(slug);
   expect(requiredFile(detail)).toBeUndefined();
   const params = buildParams(detail, initialValues(detail), { prompt, target });
   const states: string[] = [];
@@ -43,7 +43,7 @@ async function generate(slug: string, target: { width: number; height: number } 
   expect(result.state).toBe('completed');
   const images = recentFrom(result, slug, prompt);
   expect(images.length).toBeGreaterThan(0);
-  return { detail, text, params, result, states, ...(await download(images[0]!.url)) };
+  return { detail, prices, params, result, states, ...(await download(images[0]!.url)) };
 }
 
 /** A 1 x 1 red PNG, so the test needs no image library. */
@@ -92,8 +92,7 @@ live('live Wiro AI API', () => {
       expect(run.params).toMatchObject({ resolution: '1k', ratio: '3:4', quality: 'low', samples: 1 });
       expect(settingParameters(run.detail).map((param) => param.id)).not.toContain('moderation');
       expect(run.size!.height).toBeGreaterThan(run.size!.width);
-      const table = parsePriceTable(run.text);
-      const priced = quote({ table, params: run.params, outputs: 1, runs: 1 });
+      const priced = quote({ prices: run.prices, detail: run.detail, runs: [run.params] });
       expect(priced.amount).toBe(run.result.task.costUsd);
     },
   );

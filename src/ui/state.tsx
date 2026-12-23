@@ -6,9 +6,8 @@ import type { Bridge } from './bridge';
 import { describeError, elapsedLabel, formatUsd, stateLabel, taskCost, type ErrorView } from './format';
 import { AuthError } from './mcp';
 import { initialValues, isFileParameter, orderModels, settingParameters, type SettingOptions } from './models';
-import { parsePriceTable, type PriceTable } from './pricing';
 import { recentFrom } from './results';
-import type { ModelDetail, ModelSummary, TaskResult } from './types';
+import type { ModelDetail, ModelSummary, PriceRow, TaskResult } from './types';
 import { isAbort, WaitError, WiroApi, WiroToolError, type ModelWithPricing } from './wiro';
 import type { Credentials } from '../shared/messages';
 
@@ -99,7 +98,8 @@ export interface ModelSetup {
   summary?: ModelSummary;
   detail: ModelDetail | null;
   detailError?: string;
-  priceTable?: PriceTable;
+  /** The chosen model's price rows. */
+  prices: readonly PriceRow[];
   values: Record<string, string>;
   touched: ReadonlySet<string>;
   setValue: (id: string, value: string) => void;
@@ -107,7 +107,7 @@ export interface ModelSetup {
 
 /**
  * The model an action uses: its list (from Wiro's categories), the chosen
- * model's schema and price table, and the settings the user changed, which
+ * model's schema and price rows, and the settings the user changed, which
  * are saved per model and checked against the current schema.
  */
 export function useModelSetup(source: ModelSource, options: SettingOptions = {}): ModelSetup {
@@ -120,7 +120,7 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
   const [modelsError, setModelsError] = useState<{ key: string; message: string }>();
   const [detail, setDetail] = useState<ModelDetail | null>(null);
   const [detailError, setDetailError] = useState<string>();
-  const [priceTable, setPriceTable] = useState<PriceTable>();
+  const [prices, setPrices] = useState<readonly PriceRow[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const preferences = useRef(app.preferences);
@@ -151,12 +151,12 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
     let current = true;
     setDetail(null);
     setDetailError(undefined);
-    setPriceTable(undefined);
+    setPrices([]);
     // No model yet: the Models tab picks the category's first one once the list loads.
     if (!slug) return;
     app
       .modelDetail(slug)
-      .then(({ model, text }) => {
+      .then(({ model, prices: rows }) => {
         if (!current) return;
         const start = initialValues(model, options);
         const kept: Record<string, string> = {};
@@ -176,7 +176,7 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
           kept[param.id] = value;
         }
         setDetail(model);
-        setPriceTable(parsePriceTable(text));
+        setPrices(rows);
         setValues({ ...start, ...kept });
         setTouched(new Set(Object.keys(kept)));
       })
@@ -221,7 +221,7 @@ export function useModelSetup(source: ModelSource, options: SettingOptions = {})
     summary,
     detail,
     detailError,
-    priceTable,
+    prices,
     values,
     touched,
     setValue,
