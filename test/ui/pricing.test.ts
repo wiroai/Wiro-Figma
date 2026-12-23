@@ -141,8 +141,13 @@ describe('quote', () => {
     expect(line(video, model(), { resolution: '2160p', inputVideo: 'https://a.b/c.mp4' })).toBe(
       '$0.024 per second of input video',
     );
+  });
+
+  it('says about for a price per character, since some count as two', () => {
     const text = [row('per-input-character', 0.0001)];
-    expect(line(text, model([prompt]), { prompt: 'Good morning' })).toBe('$0.0012 for this run');
+    expect(line(text, model([prompt]), { prompt: 'Good morning' })).toBe('About $0.0012 for this run');
+    const offer = model([prompt], { discountPercent: 50 });
+    expect(line(text, offer, { prompt: 'Good morning' })).toBe('About $0.0006 for this run (50% off)');
     expect(line(text, model([prompt]), {})).toBe('$0.0001 per character of the prompt');
   });
 

@@ -161,4 +161,6 @@ export interface InitState {
 export type MainToUi =
   | ({ type: 'init' } & InitState)
   | { type: 'selection'; selection: SelectionInfo }
+  /** After a key is saved: the results and runs kept from the last time this same key was connected. */
+  | { type: 'kept'; recent: RecentImage[]; pending: PendingRun[] }
   | { type: 'reply'; requestId: number; result?: unknown; error?: string };

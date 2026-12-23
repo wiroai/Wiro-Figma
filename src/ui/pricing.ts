@@ -67,6 +67,8 @@ interface RunPrice {
   most: number;
   /** The part of `least` that is for the input images, on a model that charges for each. */
   images?: { count: number; amount: number };
+  /** The price is close, not exact. */
+  about?: boolean;
 }
 
 function positive(value: unknown): number {
@@ -138,8 +140,10 @@ function runPrice(row: PriceRow, detail: ModelDetail, params: Params): RunPrice 
     case 'per-output-megapixel':
       return pixelPrice(row, params);
     case 'per-input-character': {
+      // Wiro AI counts a line break, a quote or an apostrophe as two characters, so the bill can be a little higher.
       const characters = typeof params.prompt === 'string' ? params.prompt.length : 0;
-      return characters > 0 ? { least: row.price * characters, most: row.price * characters } : undefined;
+      const price = row.price * characters;
+      return characters > 0 ? { least: price, most: price, about: true } : undefined;
     }
     default:
       return undefined;
@@ -191,7 +195,8 @@ export function quote(options: {
     const images = sum((cost) => cost.images?.amount ?? 0);
     const noun = known.every((cost) => cost.images?.count === 1) && runs.length === 1 ? 'image' : 'images';
     const added = images > 0 ? `, with ${formatUsd(images)} for the input ${noun}` : '';
-    return { amount, line: `${formatUsd(amount)} for this run${added}${times}` };
+    const about = known.some((cost) => cost.about) ? 'About ' : '';
+    return { amount, line: `${about}${formatUsd(amount)} for this run${added}${times}` };
   }
 
   const row = rows.find((_, index) => costs[index] === undefined);

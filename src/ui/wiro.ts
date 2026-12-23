@@ -267,11 +267,11 @@ export class WiroApi {
 
   /**
    * A completed run with what was charged. Wiro books it a moment after the task ends; the result comes back without
-   * it when that takes longer, and at once when `signal` aborts.
+   * it when that takes longer.
    */
-  async withCharge(result: TaskResult, tasktoken: string, signal?: AbortSignal): Promise<TaskResult> {
+  async withCharge(result: TaskResult, tasktoken: string): Promise<TaskResult> {
     if (result.state !== 'completed' || typeof result.task.chargedUsd === 'number') return result;
-    for (let read = 0; read < CHARGE_READS && !signal?.aborted; read += 1) {
+    for (let read = 0; read < CHARGE_READS; read += 1) {
       await this.pause(1000);
       const current = await this.getTask(tasktoken, AbortSignal.timeout(3000)).catch(() => undefined);
       const chargedUsd = current?.task.chargedUsd;

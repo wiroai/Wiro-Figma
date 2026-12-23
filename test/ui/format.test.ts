@@ -92,6 +92,8 @@ describe('task wording', () => {
     expect(taskCost(result('completed', {}, { costUsd: 0.05, chargedUsd: 0.04 }))).toBe(0.04);
     expect(taskCost(result('completed', {}, { costUsd: 0.05 }))).toBe(0.05);
     expect(taskCost(result('completed'))).toBeUndefined();
+    // A failed run costs nothing, whatever its list price.
+    expect(taskCost(result('failed', {}, { costUsd: 0.05 }))).toBeUndefined();
     expect(elapsedLabel(75_000)).toBe('1 min 15 s');
   });
 });

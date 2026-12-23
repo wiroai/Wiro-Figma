@@ -342,6 +342,18 @@ export function useRunner(): Runner {
     let next = 0;
     const update = (patch: Partial<Extract<RunState, { phase: 'running' }>>) =>
       setState((current) => (current.phase === 'running' ? { ...current, ...patch } : current));
+    const keep = (index: number, result: TaskResult, token: string) => {
+      const job = jobs[index]!;
+      outcomes[index] = { job, result };
+      if (!discounted) return app.removePending(token);
+      // The charge is read while the next runs go on, so a batch does not wait after each run, and after Cancel too.
+      // The run stays pending until then: a plugin closed in between picks it up again.
+      const charged = app.services.api.withCharge(result, token).then((withCost) => {
+        outcomes[index] = { job, result: withCost };
+        app.removePending(token);
+      });
+      charges.push(charged);
+    };
 
     const worker = async () => {
       while (next < jobs.length) {
@@ -369,31 +381,17 @@ export function useRunner(): Runner {
             },
             onUpdate: (result) => update({ status: stateLabel(result) }),
           });
-          outcomes[index] = { job, result };
-          if (token && discounted) {
-            // Read while the next runs go on, so a batch does not wait after each run. The run stays pending until
-            // then: a plugin closed in between picks it up again.
-            const run = token;
-            const charged = app.services.api.withCharge(result, run, abort.signal);
-            charges.push(
-              charged.then((withCost) => {
-                outcomes[index] = { job, result: withCost };
-                app.removePending(run);
-              }),
-            );
-          } else if (token) {
-            app.removePending(token);
-          }
+          // runToEnd always calls onStarted before it returns.
+          keep(index, result, token!);
         } catch (error) {
           let stop = stopped.current.get(index);
           if (isAbort(error) && token && !stop) {
             // The task started while Cancel was stopping the others: stop it too.
             stop = await app.services.api.stop(token);
           }
-          if (isAbort(error) && stop && !stop.stopped && stop.result?.state === 'completed') {
+          if (isAbort(error) && token && stop && !stop.stopped && stop.result?.state === 'completed') {
             // The task had already finished when Cancel came: keep its result.
-            outcomes[index] = { job, result: stop.result };
-            if (token) app.removePending(token);
+            keep(index, stop.result, token);
           } else {
             outcomes[index] = { job, error };
             const confirmedStop = isAbort(error) && stop?.stopped;

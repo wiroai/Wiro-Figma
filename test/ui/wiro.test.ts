@@ -77,15 +77,6 @@ describe('WiroApi.runToEnd', () => {
     expect(await charge(run('failed'))).toEqual([undefined, 0]);
   });
 
-  it('ends the wait for the charge on Cancel and keeps the finished result', async () => {
-    const { mcp, calls } = fakeMcp({ get_task: [] });
-    const cancel = new AbortController();
-    const finished = task('completed').structured!;
-    const result = await new WiroApi(mcp, async () => cancel.abort()).withCharge(finished, 'tok', cancel.signal);
-    expect(result).toBe(finished);
-    expect(calls).toHaveLength(1);
-  });
-
   it('tries failed waits again, server-side failures too, and never sends the run twice', async () => {
     const { mcp, calls } = fakeMcp({
       run_model: [task('submitted')],

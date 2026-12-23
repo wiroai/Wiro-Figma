@@ -56,7 +56,7 @@ export function shortPricing(model: Pick<ModelSummary, 'pricing' | 'estimatedCos
 export function taskCost(result: TaskResult): number | undefined {
   const charged = result.task.chargedUsd;
   if (typeof charged === 'number' && Number.isFinite(charged)) return charged;
-  const cost = result.task.costUsd;
+  const cost = result.state === 'completed' ? result.task.costUsd : undefined;
   return typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isAllowedLink, isRequest } from '../../src/main/guards';
 import {
+  clearCredentials,
   loadState,
   parseCredentials,
   parsePending,
@@ -11,6 +12,7 @@ import {
   RECENT_LIMIT,
   saveCredentials,
   savePending,
+  saveRecent,
   STORAGE_KEYS,
 } from '../../src/main/storage';
 import { FakeStorage } from './fake-figma';
@@ -134,6 +136,47 @@ describe('storage round trip', () => {
     await savePending(storage, [{ tasktoken: 't', model: 'm/x', prompt: 'p', startedAt: 5 }], 10);
     await savePending(storage, [], 10);
     expect(storage.data.has(STORAGE_KEYS.pending)).toBe(false);
+  });
+});
+
+describe('results and runs of another account', () => {
+  const recent = [{ url: 'https://cdn1.wiro.ai/a.png', model: 'm/x', prompt: 'p', createdAt: 1 }];
+  const pending = [{ tasktoken: 't', model: 'm/x', prompt: 'p', startedAt: 5 }];
+  async function used(apiKey: string) {
+    const storage = new FakeStorage();
+    await saveCredentials(storage, { apiKey });
+    await saveRecent(storage, recent);
+    await savePending(storage, pending, 10);
+    return storage;
+  }
+
+  it('stay when the same key connects again, also after a disconnect', async () => {
+    const storage = await used('key-one');
+    await saveCredentials(storage, { apiKey: 'key-one', apiSecret: 'added' });
+    expect(await loadState(storage, 10)).toMatchObject({ recent, pending });
+    await clearCredentials(storage);
+    expect([...storage.data.values()].join()).not.toContain('key-one');
+    expect(storage.data.get(STORAGE_KEYS.owner)).toMatch(/^[0-9a-f]{1,8}$/);
+    await saveCredentials(storage, { apiKey: 'key-one' });
+    expect(await loadState(storage, 10)).toMatchObject({ recent, pending });
+    expect(storage.data.has(STORAGE_KEYS.owner)).toBe(false);
+  });
+
+  it('are deleted when another key connects', async () => {
+    const replaced = await used('key-one');
+    await saveCredentials(replaced, { apiKey: 'key-two' });
+    expect([...replaced.data.keys()]).toEqual([STORAGE_KEYS.credentials]);
+    const disconnected = await used('key-one');
+    await clearCredentials(disconnected);
+    await saveCredentials(disconnected, { apiKey: 'key-two' });
+    expect([...disconnected.data.keys()]).toEqual([STORAGE_KEYS.credentials]);
+  });
+
+  it('are deleted when nothing says whose they are', async () => {
+    const storage = await used('key-one');
+    storage.data.delete(STORAGE_KEYS.credentials);
+    await saveCredentials(storage, { apiKey: 'key-one' });
+    expect(await loadState(storage, 10)).toMatchObject({ recent: [], pending: [] });
   });
 });
 

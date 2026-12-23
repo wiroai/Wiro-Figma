@@ -72,7 +72,7 @@ Run any model of a category with all of its settings. Pick a category (text to i
 
 ### History
 
-**Recent** keeps your last 24 results. Click one to place it again in the current selection, without a new run. **Your Wiro AI tasks** lists images and vectors from the project's latest tasks, made in any app, and places them the same way.
+**Recent** keeps your last 24 results. Click one to place it again in the current selection, without a new run. The list belongs to the connected key: it stays when you connect the same key again and is deleted when you connect another one. **Your Wiro AI tasks** lists images and vectors from the project's latest tasks, made in any app, and places them the same way.
 
 ### Everywhere
 
@@ -121,11 +121,11 @@ The key is checked with a free call before it is saved. To change or remove it l
 
 ## Privacy
 
-The plugin stores four things in Figma's `clientStorage` on your computer: the API key (and secret), your model choices and settings, the list of recent results and the tokens of runs that are still going. It sends Wiro AI what a run needs: your prompt and settings, the selected image for Edit actions and image inputs, and the text of the selected text layers for Text actions. It reads nothing else from your file than the selected layers. Nothing is sent to anyone else. See the Wiro AI [privacy policy](https://wiro.ai/agreement/privacy-policy) and [terms of service](https://wiro.ai/agreement/terms-of-service).
+The plugin stores four things in Figma's `clientStorage` on your computer: the API key (and secret), your model choices and settings, the list of recent results and the runs that are still going, with their tokens and prompts. When you disconnect, the key is deleted and a short hash of it stays, so that the recent results and unfinished runs come back with the same key and are deleted when another key connects. It sends Wiro AI what a run needs: your prompt and settings, the selected image for Edit actions and image inputs, and the text of the selected text layers for Text actions. It reads nothing else from your file than the selected layers. Nothing is sent to anyone else. See the Wiro AI [privacy policy](https://wiro.ai/agreement/privacy-policy) and [terms of service](https://wiro.ai/agreement/terms-of-service).
 
 ## Pricing
 
-Each run is billed to your Wiro AI account at the model's price. The panel shows the price in one line before you run: the exact amount for your settings when it is known up front (for example $0.067 for one 1K image from Nano Banana 2), with every run, output image and input image counted. It shows a range when the model decides how many images it makes or when the size of your image sets the price, and the rate when the length of a video does. Chat models are billed by usage, which comes to a fraction of a cent for a text layer. After each run the panel shows what it cost. Placing a recent image or a task from History again is free. Add funds at [wiro.ai/panel/billing](https://wiro.ai/panel/billing).
+Each run is billed to your Wiro AI account at the model's price. The panel shows the price in one line before you run: the exact amount for your settings when it is known up front (for example $0.067 for one 1K image from Nano Banana 2), with every run, output image and input image counted. It shows a range when the model decides how many images it makes or when the size of your image sets the price, and the rate when the length of a video does. For a model priced per character of the prompt the amount is approximate, because a line break, a quote or an apostrophe counts as two characters. Chat models are billed by usage, which comes to a fraction of a cent for a text layer. After each run the panel shows what it cost. Placing a recent image or a task from History again is free. Add funds at [wiro.ai/panel/billing](https://wiro.ai/panel/billing).
 
 ## Development
 
