@@ -77,8 +77,6 @@ export interface RunHandlers {
   /** Called with every state the plugin sees. */
   onUpdate?: (result: TaskResult) => void;
   signal?: AbortSignal;
-  /** The model has a discount, so the result waits a few seconds for what was charged. */
-  discounted?: boolean;
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -254,15 +252,15 @@ export class WiroApi {
     }
     handlers.onStarted?.(started);
     handlers.onUpdate?.(started);
-    const result = await this.waitToEnd(started, handlers);
-    return handlers.discounted && result.state === 'completed'
-      ? this.withCharge(result, started.task.token, handlers.signal)
-      : result;
+    return this.waitToEnd(started, handlers);
   }
 
-  /** Wiro books the charge a moment after the task ends. The result comes back without it when that takes longer. */
-  private async withCharge(result: TaskResult, tasktoken: string, signal?: AbortSignal): Promise<TaskResult> {
-    if (typeof result.task.chargedUsd === 'number') return result;
+  /**
+   * A completed run with what was charged. Wiro books it a moment after the task ends; the result comes back without
+   * it when that takes longer, and at once when `signal` aborts.
+   */
+  async withCharge(result: TaskResult, tasktoken: string, signal?: AbortSignal): Promise<TaskResult> {
+    if (result.state !== 'completed' || typeof result.task.chargedUsd === 'number') return result;
     for (let read = 0; read < CHARGE_READS && !signal?.aborted; read += 1) {
       await this.pause(1000);
       const current = await this.getTask(tasktoken, AbortSignal.timeout(3000)).catch(() => undefined);

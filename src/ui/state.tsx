@@ -338,6 +338,7 @@ export function useRunner(): Runner {
       stopping: false,
     });
     const outcomes: JobOutcome[] = new Array(jobs.length);
+    const charges: Promise<void>[] = [];
     let next = 0;
     const update = (patch: Partial<Extract<RunState, { phase: 'running' }>>) =>
       setState((current) => (current.phase === 'running' ? { ...current, ...patch } : current));
@@ -354,7 +355,6 @@ export function useRunner(): Runner {
         try {
           const result = await app.services.api.runToEnd(job.model, job.params, {
             signal: abort.signal,
-            discounted,
             onStarted: (started) => {
               token = started.task.token!;
               tokens.current.set(index, token);
@@ -371,6 +371,11 @@ export function useRunner(): Runner {
           });
           outcomes[index] = { job, result };
           if (token) app.removePending(token);
+          if (token && discounted) {
+            // Read while the next runs go on, so a batch does not wait after each run.
+            const charged = app.services.api.withCharge(result, token, abort.signal);
+            charges.push(charged.then((withCost) => void (outcomes[index] = { job, result: withCost })));
+          }
         } catch (error) {
           let stop = stopped.current.get(index);
           if (isAbort(error) && token && !stop) {
@@ -392,6 +397,7 @@ export function useRunner(): Runner {
       }
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, worker));
+    await Promise.all(charges);
     controller.current = null;
     return outcomes;
   }
