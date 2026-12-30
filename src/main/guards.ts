@@ -2,10 +2,13 @@ import type { Request } from '../shared/messages';
 
 // Checks on what the UI sends before the main thread acts on it.
 
-/** Links the UI may open: pages on wiro.ai and result files on Wiro AI's file server. */
+/** Links the UI may open: pages on wiro.ai and result files, on cdn1.wiro.ai or under api.wiro.ai/v1/File/. */
 export function isAllowedLink(url: unknown): url is string {
   return (
-    typeof url === 'string' && (/^https:\/\/wiro\.ai(\/\S*)?$/.test(url) || /^https:\/\/cdn1\.wiro\.ai\/\S+$/.test(url))
+    typeof url === 'string' &&
+    (/^https:\/\/wiro\.ai(\/\S*)?$/.test(url) ||
+      /^https:\/\/cdn1\.wiro\.ai\/\S+$/.test(url) ||
+      /^https:\/\/api\.wiro\.ai\/v1\/File\/[A-Za-z0-9-]+\/[^\s/\\]+$/.test(url))
   );
 }
 
