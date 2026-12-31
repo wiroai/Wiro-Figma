@@ -6,7 +6,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 
-const ALLOWED_DOMAINS = ['https://mcp.wiro.ai', 'https://cdn1.wiro.ai'];
+const ALLOWED_DOMAINS = ['https://mcp.wiro.ai', 'https://cdn1.wiro.ai', 'https://api.wiro.ai'];
 const problems = [];
 const check = (ok, message) => {
   if (!ok) problems.push(message);

@@ -114,8 +114,8 @@ The key is checked with a free call before it is saved. To change or remove it l
 
 - The plugin talks to the hosted Wiro AI MCP endpoint at `https://mcp.wiro.ai/v1` with the project key as a Bearer token. A run is one `run_model` call that returns at once with a task token, followed by `wait_for_task` until the task ends. A failed wait is tried again; the run itself is never sent twice. Model lists come from `search_models`, forms and price tables from `get_model_schema`, the key check from `get_account` and History from `list_tasks`. Cancel uses `kill_task`.
 - Selected images go to the model inside the request as data URIs, PNG or JPEG of at most 2048 px on the longer side. Text actions run the catalog's chat models as Wiro AI tasks through the same endpoint, with the layer's text in the prompt.
-- Results are downloaded from `https://cdn1.wiro.ai` in the plugin's window. Images are turned into PNG or JPEG of at most 4096 px when needed and created with `figma.createImage`, SVGs become layers with `figma.createNodeFromSvg`, and text goes in after `figma.loadFontAsync`.
-- Network access in [`manifest.json`](manifest.json) is limited to those two hosts. The plugin loads no remote code; its interface is built into `dist/ui.html`.
+- Results are downloaded from `https://cdn1.wiro.ai` or `https://api.wiro.ai/v1/File/` in the plugin's window. Images are turned into PNG or JPEG of at most 4096 px when needed and created with `figma.createImage`, SVGs become layers with `figma.createNodeFromSvg`, and text goes in after `figma.loadFontAsync`.
+- Network access in [`manifest.json`](manifest.json) is limited to those three hosts. The plugin loads no remote code; its interface is built into `dist/ui.html`.
 - It uses `documentAccess: "dynamic-page"` and the async node APIs, and is linted with Figma's [`@figma/eslint-plugin-figma-plugins`](https://github.com/figma/eslint-plugin-figma-plugins) rules. Undo in Figma takes back what the plugin changed.
 - Each layer the plugin adds or fills keeps a small note in its plugin data: the model, the image URL and the task ID.
 

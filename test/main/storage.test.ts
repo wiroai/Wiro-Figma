@@ -185,11 +185,19 @@ describe('guards', () => {
     expect(isAllowedLink('https://wiro.ai')).toBe(true);
     expect(isAllowedLink('https://wiro.ai/panel/billing')).toBe(true);
     expect(isAllowedLink('https://cdn1.wiro.ai/abc/output.mp4')).toBe(true);
+    expect(isAllowedLink('https://api.wiro.ai/v1/File/aB3dE5gH7jK9mN1pQ3sT5vW7xY9zA1/output%20one.mp4')).toBe(true);
     for (const url of [
       'http://wiro.ai',
       'https://wiro.ai.example.com',
       'https://evil.com/?https://wiro.ai',
       'https://cdn1.wiro.ai/',
+      'http://api.wiro.ai/v1/File/abc/output.mp4',
+      'https://api.wiro.ai/v1/Run/abc/output.mp4',
+      'https://api.wiro.ai/v1/File/Upload',
+      'https://api.wiro.ai/v1/File/abc/',
+      'https://api.wiro.ai/v1/File/../Run/output.mp4',
+      'https://api.wiro.ai/v1/File/abc/..\\..\\..\\Run',
+      'https://api.wiro.ai.example.com/v1/File/abc/output.mp4',
       'javascript:alert(1)',
       42,
     ]) {
